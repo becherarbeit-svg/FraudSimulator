@@ -1,0 +1,3 @@
+# FraudSimulator
+
+Simulation von Betrugsnetzwerken.
