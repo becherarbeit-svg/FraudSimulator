@@ -22,13 +22,34 @@
   button.primary { background: var(--acc2); color: #fff; border-color: var(--acc2); }
   button:disabled { opacity: .5; }
   #clock { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 12em; }
-  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 12px; padding: 12px; }
-  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  /* Aufbau: auf schmalen Bildschirmen untereinander, ab 900 px (oder quer ab 640 px) nebeneinander und bildschirmfüllend */
+  main { display: grid; grid-template-columns: 1fr; gap: 8px; padding: 8px; padding-bottom: calc(8px + env(safe-area-inset-bottom)); }
+  #mapBox { position: relative; flex: 1; aspect-ratio: 4 / 3.3; max-height: 70vh; min-height: 240px; }
+  header .sub { display: none; }
+  @media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
+    body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
+    main { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(320px, 36vw, 600px); gap: 12px; padding: 12px; }
+    #mapWrap { display: flex; flex-direction: column; }
+    #mapBox { aspect-ratio: auto; max-height: none; min-height: 0; }
+    #side-card { overflow-y: auto; }
+  }
+  @media (min-width: 1100px) { header .sub { display: inline; } }
+  @media (max-height: 560px) { .kpis { display: none !important; } header { padding-top: 4px; padding-bottom: 4px; } .bar { padding: 4px 8px; } }
+  #side { container-type: inline-size; }
+  @container (max-width: 520px) {
+    #side table { font-size: 12px; }
+    #side th, #side td { padding: 4px 3px; }
+  }
+  td.n .small { white-space: normal; }
+  @media (pointer: coarse) { input, select { font-size: 16px !important; } }   /* verhindert das Hineinzoomen auf dem iPhone */
+  @container (max-width: 440px) { #side .city { display: none; } }
+  @media (min-width: 1800px) { body { font-size: 16px; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
   #mapWrap { position: relative; padding: 0; overflow: hidden; }
-  #map { display: block; width: 100%; height: auto; background: #e8eef3; }
-  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
-  @media (max-width: 500px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  #map { display: block; position: absolute; inset: 0; width: 100%; height: 100%; background: #e8eef3; touch-action: manipulation; }
+  .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; padding: 10px; }
+  @media (max-width: 420px) { .kpis { grid-template-columns: repeat(2, 1fr); gap: 6px; padding: 8px; } .kpi b { font-size: 17px; } }
+  #side { overflow-x: auto; }
   .kpi { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
   .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
   .kpi span { color: var(--muted); font-size: 12px; }
@@ -65,11 +86,13 @@
 </div>
 <main>
   <section class="card" id="mapWrap">
-    <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="mapBox">
+      <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+      <div class="attr">Karte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+    </div>
     <div class="kpis" id="kpis"></div>
-    <div class="attr">Karte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
   </section>
-  <section class="card">
+  <section class="card" id="side-card">
     <div class="tabs">
       <button data-tab="result" class="on">Ergebnis</button>
       <button data-tab="params">Annahmen</button>
@@ -78,17 +101,17 @@
     <div id="side"></div>
   </section>
 </main>
-<script src="engine.js?v=0.1"></script>
-<script src="model.js?v=0.1"></script>
+<script src="engine.js?v=0.2"></script>
+<script src="model.js?v=0.2"></script>
 <script>
 'use strict';
-const APP_VERSION = '0.1';
+const APP_VERSION = '0.2';
 const M = FraudModel, { FRAUDS, CITIES, HOME, WEEKDAYS, D, H, W } = M;
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmt = (v, d = 0) => (+v || 0).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 const euro = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + '\u00a0Mio.\u00a0€' : fmt(v) + '\u00a0€';
-const short = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + '\u00a0Mio.' : Math.abs(v) >= 1e3 ? fmt(v / 1e3, 0) + '\u00a0T€' : fmt(v) + '\u00a0€';
+const short = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + '\u00a0Mio.\u00a0€' : Math.abs(v) >= 1e3 ? fmt(v / 1e3, 0) + '\u00a0T€' : fmt(v) + '\u00a0€';
 // runde Achsenwerte (1, 2, 2,5, 5 × 10^n)
 const nice = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= v) return m * e; return 10 * e; };
 
@@ -110,7 +133,7 @@ const saveParams = () => { try { localStorage.setItem(STORE, JSON.stringify(P));
 const Z = 6, TS = 256, WORLD = TS * Math.pow(2, Z);
 const px = lon => (lon + 180) / 360 * WORLD;
 const py = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * WORLD; };
-const BOX = { x0: px(3.9), x1: px(26.2), y0: py(54.5), y1: py(43.9) };
+const BOX = { x0: px(4.6), x1: px(25.6), y0: py(54.3), y1: py(44.4) };
 const pos = { ro: { x: px(HOME.lon), y: py(HOME.lat) } };
 for (const c of CITIES) pos[c.id] = { x: px(c.lon), y: py(c.lat) };
 const RING = 50;
@@ -120,13 +143,37 @@ function stationPos(cityId, k, n) {
   return { x: c.x + RING * Math.cos(a), y: c.y + RING * Math.sin(a) };
 }
 
+// Kartenausschnitt an die Fläche anpassen: der Kernbereich (BOX) bleibt immer ganz sichtbar, der Rest wird mit Karte aufgefüllt
+function viewBox() {
+  const el = $('#mapBox'), w = el.clientWidth || 1, h = el.clientHeight || 1;
+  const fit = (b) => {
+    let { x0, x1, y0, y1 } = b; const bw = x1 - x0, bh = y1 - y0;
+    if (w / h > bw / bh) { const nw = bh * w / h; x0 -= (nw - bw) / 2; x1 = x0 + nw; }
+    else { const nh = bw * h / w; y0 -= (nh - bh) / 2; y1 = y0 + nh; }
+    return { x0, x1, y0, y1 };
+  };
+  // Symbolgröße aus dem ersten Zuschnitt, dann Rand für die vergrößerten Symbole ergänzen
+  const v = fit(BOX), s = symScale((v.x1 - v.x0) / w), m = (RING + 22) * s;
+  const c = pos, xs = [c.ro.x, ...CITIES.map(k => c[k.id].x)], ys = [c.ro.y, ...CITIES.map(k => c[k.id].y)];
+  return fit({ x0: Math.min(...xs) - m, x1: Math.max(...xs) + m, y0: Math.min(...ys) - m, y1: Math.max(...ys) + m * 1.3 });
+}
+const symScale = perPx => Math.max(1, Math.min(1.7, perPx * 0.75));
+let view = BOX, symS = 1;
+// Symbole wachsen auf kleinen Bildschirmen mit, damit sie lesbar bleiben (Maßstab um den Mittelpunkt p)
+const sc = p => symS === 1 ? '' : `translate(${p.x} ${p.y}) scale(${symS}) translate(${-p.x} ${-p.y})`;
 function drawBase() {
   const svg = $('#map');
-  svg.setAttribute('viewBox', `${BOX.x0} ${BOX.y0} ${BOX.x1 - BOX.x0} ${BOX.y1 - BOX.y0}`);
+  view = viewBox();
+  const perPx = (view.x1 - view.x0) / ($('#mapBox').clientWidth || 1);   // Weltpunkte je Bildschirmpunkt
+  symS = symScale(perPx);
+  // schärfere Kacheln, wenn die Karte groß dargestellt wird
+  const tz = perPx < 0.45 ? 8 : perPx < 0.9 ? 7 : 6, f = Math.pow(2, tz - Z), ts = TS / f;
+  svg.setAttribute('viewBox', `${view.x0} ${view.y0} ${view.x1 - view.x0} ${view.y1 - view.y0}`);
+  const N = Math.pow(2, tz) - 1, cl = v => Math.max(0, Math.min(N, v));
   let h = '<g id="tiles" opacity="0.65">';
-  for (let tx = Math.floor(BOX.x0 / TS); tx <= Math.floor(BOX.x1 / TS); tx++)
-    for (let ty = Math.floor(BOX.y0 / TS); ty <= Math.floor(BOX.y1 / TS); ty++)
-      h += `<image href="https://tile.openstreetmap.org/${Z}/${tx}/${ty}.png" x="${tx * TS}" y="${ty * TS}" width="${TS}" height="${TS}"/>`;
+  for (let tx = cl(Math.floor(view.x0 / ts)); tx <= cl(Math.floor(view.x1 / ts)); tx++)
+    for (let ty = cl(Math.floor(view.y0 / ts)); ty <= cl(Math.floor(view.y1 / ts)); ty++)
+      h += `<image href="https://tile.openstreetmap.org/${tz}/${tx}/${ty}.png" x="${tx * ts}" y="${ty * ts}" width="${ts}" height="${ts}"/>`;
   h += '</g><g id="routes"></g><g id="stations"></g><g id="buses"></g>';
   svg.innerHTML = h;
   drawRoutes(); drawStations();
@@ -140,7 +187,7 @@ function drawRoutes() {
     const a = pos[stops[i]], b = pos[stops[i + 1]];
     h += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#1f2937" stroke-width="3" stroke-dasharray="10 6" opacity=".55"/>`;
     const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
-    h += `<text x="${mx}" y="${my - 6}" font-size="13" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3">${fmt(M.km(stops[i], stops[i + 1]))} km</text>`;
+    h += `<text x="${mx}" y="${my - 6 * symS}" font-size="${13 * symS}" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3">${fmt(M.km(stops[i], stops[i + 1]))} km</text>`;
   }
   $('#routes').innerHTML = h;
 }
@@ -148,14 +195,14 @@ function drawRoutes() {
 function drawStations() {
   let h = '';
   const r = pos.ro;
-  h += `<circle cx="${r.x}" cy="${r.y}" r="20" fill="#fff" stroke="#1f2937" stroke-width="2"/>
+  h += `<g transform="${sc(r)}"><circle cx="${r.x}" cy="${r.y}" r="20" fill="#fff" stroke="#1f2937" stroke-width="2"/>
     <text x="${r.x}" y="${r.y + 7}" font-size="20" text-anchor="middle">🏠</text>
     <text x="${r.x}" y="${r.y + 38}" font-size="15" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4">Rumänien</text>
     <text id="lbl_home" x="${r.x}" y="${r.y + 56}" font-size="13" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"></text>
-    <text id="lbl_kasse" x="${r.x}" y="${r.y + 74}" font-size="14" font-weight="700" fill="${'#b91c1c'}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"></text>`;
+    <text id="lbl_kasse" x="${r.x}" y="${r.y + 74}" font-size="14" font-weight="700" fill="${'#b91c1c'}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"></text></g>`;
   for (const c of activeCities()) {
     const p = pos[c.id], n = FRAUDS.length + 1;
-    h += `<circle cx="${p.x}" cy="${p.y}" r="${RING + 20}" fill="rgba(255,255,255,.85)" stroke="#94a3b8"/>
+    h += `<g transform="${sc(p)}"><circle cx="${p.x}" cy="${p.y}" r="${RING + 20}" fill="rgba(255,255,255,.85)" stroke="#94a3b8"/>
       <text x="${p.x}" y="${p.y + 3}" font-size="14" font-weight="700" text-anchor="middle">${esc(c.name)}</text>
       <text id="cnt_${c.id}_ab" x="${p.x}" y="${p.y + RING + 36}" font-size="12" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3"></text>`;
     FRAUDS.forEach((f, k) => {
@@ -165,7 +212,7 @@ function drawStations() {
     });
     const e = stationPos(c.id, FRAUDS.length, n);
     h += `<g><title>Ermittlung ${esc(c.name)}</title><text x="${e.x}" y="${e.y + 7}" font-size="20" text-anchor="middle">🚓</text>
-      <text id="cnt_${c.id}_er" x="${e.x + 12}" y="${e.y - 8}" font-size="12" paint-order="stroke" stroke="#fff" stroke-width="3" font-weight="700" fill="#b91c1c"></text></g>`;
+      <text id="cnt_${c.id}_er" x="${e.x + 12}" y="${e.y - 8}" font-size="12" paint-order="stroke" stroke="#fff" stroke-width="3" font-weight="700" fill="#b91c1c"></text></g></g>`;
   }
   $('#stations').innerHTML = h;
 }
@@ -217,12 +264,14 @@ function render() {
     for (const g of Object.values(groups)) {
       const it = g[0], f = Math.min(1, Math.max(0, (sim.t - it.trStart) / (it.trD || 1)));
       const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
-      h += `<g><circle cx="${x}" cy="${y}" r="16" fill="#facc15" stroke="#1f2937"/><text x="${x}" y="${y + 6}" font-size="17" text-anchor="middle">🚌</text>
+      h += `<g transform="${sc({ x, y })}"><circle cx="${x}" cy="${y}" r="16" fill="#facc15" stroke="#1f2937"/><text x="${x}" y="${y + 6}" font-size="17" text-anchor="middle">🚌</text>
         <text x="${x + 16}" y="${y - 12}" font-size="12" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="3">${g.length}</text></g>`;
     }
   }
   $('#buses').innerHTML = h;
-  kpis(st ? { money: st.money, persons: st.persons, detected: st.detected, home: st.home } : null);
+  if (st) kpis({ money: st.money, persons: st.persons, detected: st.detected, home: st.home });
+  else if (result) kpis(resultKpis(result), `Ø aus ${result.runs} Läufen`);
+  else kpis(null);
 }
 
 function kpis(v, sub = 'bisher') {
@@ -240,10 +289,11 @@ function side() {
   if (tab === 'result') { const b = $('#btnCalc'); if (b) b.onclick = calc; }
 }
 
+const resultKpis = r => ({ money: r.money.mean, persons: r.persons.mean, detected: r.detected.mean, home: r.home.mean });
 function calc() {
   reset();
   result = M.evaluate(P);
-  kpis({ money: result.money.mean, persons: result.persons.mean, detected: result.detected.mean, home: result.home.mean }, `Ø aus ${result.runs} Läufen`);
+  kpis(resultKpis(result), `Ø aus ${result.runs} Läufen`);
   tab = 'result'; side();
 }
 
@@ -251,21 +301,21 @@ function resultPanel() {
   if (!result) return `<h2>Ergebnis</h2><p class="muted">Mit <b>▶ Abspielen</b> siehst du den Verlauf auf der Karte. <b>⏩ Ergebnis</b> rechnet ${P.runs} Läufe ohne Animation und zeigt, wie viel Geld das Netzwerk in ${P.weeks} Wochen macht und wo es auffliegt.</p>
     <button id="btnCalc" class="primary">⏩ Ergebnis rechnen</button>`;
   const r = result, cities = activeCities();
-  const range = a => `<br><span class="small muted">${short(a.min)} – ${short(a.max)}</span>`;
+  const range = a => `<br><span class="small muted">${short(a.min)} bis ${short(a.max)}</span>`;
   let h = `<h2>Ergebnis nach ${P.weeks} Wochen</h2>
     <p class="small muted">Mittelwert aus ${r.runs} Läufen mit unterschiedlichen Zufallszahlen, darunter kleinster und größter Wert.</p>
-    <h3>Schaden je Betrugsart und Stadt</h3><table><tr><th>Betrugsart</th>${cities.map(c => `<th class="n">${esc(c.name)}</th>`).join('')}<th class="n">Summe</th></tr>`;
+    <h3>Schaden je Betrugsart und Stadt</h3><table><tr><th>Betrugsart</th>${cities.map(c => `<th class="n city">${esc(c.name)}</th>`).join('')}<th class="n">Summe</th></tr>`;
   for (const f of FRAUDS) {
     const bf = r.byFraud[f.id];
-    h += `<tr><td>${f.icon} ${esc(f.name)}<br><span class="small muted">${fmt(bf.cases.mean)} Fälle, ${fmt(bf.detected.mean)} aufgefallen</span></td>`;
-    for (const c of cities) h += `<td class="n">${euro(r.byCityFraud[c.id][f.id].money.mean)}</td>`;
+    h += `<tr><td>${f.icon} ${esc(f.name)}<br><span class="small muted">${fmt(bf.cases.mean)} Fälle · ${fmt(bf.detected.mean)} aufgef.</span></td>`;
+    for (const c of cities) h += `<td class="n city">${short(r.byCityFraud[c.id][f.id].money.mean)}</td>`;
     h += `<td class="n"><b>${euro(bf.money.mean)}</b>${range(bf.money)}</td></tr>`;
   }
-  h += `<tr><th>Summe</th>${cities.map(c => `<th class="n">${euro(r.byCity[c.id].money.mean)}</th>`).join('')}<th class="n">${euro(r.money.mean)}${range(r.money)}</th></tr></table>`;
-  h += `<h3>Städte</h3><table><tr><th>Stadt</th><th class="n">angekommen</th><th class="n">Fälle</th><th class="n">aufgefallen</th><th class="n">Quote</th></tr>`;
+  h += `<tr><th>Summe</th>${cities.map(c => `<th class="n city">${short(r.byCity[c.id].money.mean)}</th>`).join('')}<th class="n">${euro(r.money.mean)}${range(r.money)}</th></tr></table>`;
+  h += `<h3>Städte</h3><table><tr><th>Stadt</th><th class="n">Schaden</th><th class="n">angek.</th><th class="n city">Fälle</th><th class="n">aufgef.</th><th class="n">Quote</th></tr>`;
   for (const c of cities) {
     const b = r.byCity[c.id], q = b.cases.mean + b.detected.mean ? b.detected.mean / (b.cases.mean + b.detected.mean) * 100 : 0;
-    h += `<tr><td>${esc(c.name)}</td><td class="n">${fmt(b.arrived.mean)}</td><td class="n">${fmt(b.cases.mean)}</td><td class="n">${fmt(b.detected.mean)}</td><td class="n">${fmt(q, 1)} %</td></tr>`;
+    h += `<tr><td>${esc(c.name)}</td><td class="n">${short(b.money.mean)}</td><td class="n">${fmt(b.arrived.mean)}</td><td class="n city">${fmt(b.cases.mean)}</td><td class="n">${fmt(b.detected.mean)}</td><td class="n">${fmt(q, 1)} %</td></tr>`;
   }
   h += '</table><h3>Verlauf</h3>' + chart(r.series);
   h += `<p class="small muted">Wer auffällt, fährt nicht weiter und richtet in den nächsten Städten keinen Schaden mehr an. Personen, die am Ende noch unterwegs sind, zählen bei „eingereist“, aber nicht bei „zurück“.</p>
@@ -344,6 +394,14 @@ $('#btnReset').onclick = reset;
 $('#btnFast').onclick = calc;
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; side(); });
 drawBase(); render(); side();
+// Bei Größenänderung (Fenster, Drehen des Handys) die Karte neu zuschneiden
+let fitTimer = 0, lastSize = '';
+new ResizeObserver(() => {
+  const el = $('#mapBox'), size = el.clientWidth + 'x' + el.clientHeight;
+  if (size === lastSize) return;
+  lastSize = size; clearTimeout(fitTimer);
+  fitTimer = setTimeout(() => { drawBase(); render(); }, 80);
+}).observe($('#mapBox'));
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
 </script>
 </body>

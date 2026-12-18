@@ -1,6 +1,6 @@
 // Offline-Cache für den FraudSimulator: erst Netz (für Updates), sonst gespeicherte Version
-const CACHE = 'fraudsimulator-v1';
-const FILES = ['./', 'index.html', 'engine.js?v=0.1', 'model.js?v=0.1', 'manifest.json', 'icon.png', 'apple-touch-icon.png'];
+const CACHE = 'fraudsimulator-v2';
+const FILES = ['./', 'index.html', 'engine.js?v=0.2', 'model.js?v=0.2', 'manifest.json', 'icon.png', 'apple-touch-icon.png'];
 
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES.map(f => new Request(f, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(
