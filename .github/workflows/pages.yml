@@ -1,0 +1,28 @@
+# Hält den Zweig gh-pages aktuell: Von dort kann GitHub Pages die App veröffentlichen
+# (Einstellungen → Pages → Branch gh-pages; bei privaten Repos nur mit GitHub Pro).
+name: Veröffentlichen
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: App-Dateien nach gh-pages
+        run: |
+          mkdir /tmp/site
+          cp index.html engine.js model.js sw.js manifest.json icon.png apple-touch-icon.png .nojekyll /tmp/site/
+          cd /tmp/site
+          git init -q -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Veröffentlicht aus ${GITHUB_SHA::7}"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" gh-pages

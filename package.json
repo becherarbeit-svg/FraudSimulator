@@ -1,0 +1,9 @@
+{
+  "name": "fraudsimulator",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FraudSimulator – Verlauf von Betrugsnetzwerken simulieren (Roundtrip)",
+  "scripts": {
+    "test": "node --test tests/model.test.js && node tests/ui.test.js"
+  }
+}

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="FraudSimulator">
+<meta name="theme-color" content="#1f2937">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<title>FraudSimulator – Betrugsnetzwerke simulieren</title>
+<style>
+  :root { --bg: #f4f5f7; --card: #fff; --ink: #1f2937; --muted: #6b7280; --line: #e5e7eb; --acc: #b91c1c; --acc2: #2563eb; --good: #15803d; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; background: var(--bg); color: var(--ink); font-size: 15px; }
+  header { background: #1f2937; color: #fff; padding: calc(env(safe-area-inset-top) + 8px) 14px 8px; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+  header h1 { font-size: 18px; margin: 0; }
+  header .sub { color: #cbd5e1; font-size: 13px; }
+  .bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px 12px; background: var(--card); border-bottom: 1px solid var(--line); }
+  button { font: inherit; padding: 7px 12px; border: 1px solid var(--line); background: #fff; border-radius: 8px; cursor: pointer; }
+  button.primary { background: var(--acc2); color: #fff; border-color: var(--acc2); }
+  button:disabled { opacity: .5; }
+  #clock { font-variant-numeric: tabular-nums; color: var(--muted); min-width: 12em; }
+  main { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(320px, 1fr); gap: 12px; padding: 12px; }
+  @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
+  #mapWrap { position: relative; padding: 0; overflow: hidden; }
+  #map { display: block; width: 100%; height: auto; background: #e8eef3; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 10px; }
+  @media (max-width: 500px) { .kpis { grid-template-columns: repeat(2, 1fr); } }
+  .kpi { background: var(--bg); border-radius: 10px; padding: 8px 10px; }
+  .kpi b { display: block; font-size: 20px; font-variant-numeric: tabular-nums; }
+  .kpi span { color: var(--muted); font-size: 12px; }
+  .tabs { display: flex; gap: 4px; margin-bottom: 10px; }
+  .tabs button { flex: 1; }
+  .tabs button.on { background: var(--ink); color: #fff; border-color: var(--ink); }
+  table { border-collapse: collapse; width: 100%; font-size: 13px; }
+  td.n, th.n { white-space: nowrap; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+  td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+  input[type=number] { width: 5.5em; font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; text-align: right; }
+  select { font: inherit; padding: 3px 5px; border: 1px solid var(--line); border-radius: 6px; }
+  .muted { color: var(--muted); } .small { font-size: 12px; }
+  h2 { font-size: 16px; margin: 4px 0 8px; } h3 { font-size: 14px; margin: 14px 0 6px; }
+  .row { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; margin: 6px 0; }
+  .note { background: #fef3c7; border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+  .attr { position: absolute; right: 4px; bottom: 2px; font-size: 10px; color: #555; background: rgba(255,255,255,.7); padding: 0 4px; border-radius: 4px; }
+  .attr a { color: inherit; }
+  svg text { font-family: system-ui, -apple-system, sans-serif; }
+  .chart { width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<header>
+  <h1>🚌 FraudSimulator</h1>
+  <span class="sub">Verlauf eines Betrugsnetzwerks: Roundtrip Rumänien → München → Berlin → Düsseldorf</span>
+</header>
+<div class="bar">
+  <button id="btnPlay" class="primary">▶ Abspielen</button>
+  <button id="btnReset" title="Zurücksetzen">⏹</button>
+  <label class="small muted">Tempo <input id="speed" type="range" min="0" max="100" value="45" style="width:100px;vertical-align:middle"></label>
+  <span id="clock">bereit</span>
+  <button id="btnFast" title="Ohne Animation mehrere Läufe rechnen">⏩ Ergebnis</button>
+</div>
+<main>
+  <section class="card" id="mapWrap">
+    <svg id="map" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div class="kpis" id="kpis"></div>
+    <div class="attr">Karte © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>-Mitwirkende</div>
+  </section>
+  <section class="card">
+    <div class="tabs">
+      <button data-tab="result" class="on">Ergebnis</button>
+      <button data-tab="params">Annahmen</button>
+      <button data-tab="about">Über</button>
+    </div>
+    <div id="side"></div>
+  </section>
+</main>
+<script src="engine.js?v=0.1"></script>
+<script src="model.js?v=0.1"></script>
+<script>
+'use strict';
+const APP_VERSION = '0.1';
+const M = FraudModel, { FRAUDS, CITIES, HOME, WEEKDAYS, D, H, W } = M;
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (v, d = 0) => (+v || 0).toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
+const euro = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + '\u00a0Mio.\u00a0€' : fmt(v) + '\u00a0€';
+const short = v => Math.abs(v) >= 1e6 ? fmt(v / 1e6, 2) + '\u00a0Mio.' : Math.abs(v) >= 1e3 ? fmt(v / 1e3, 0) + '\u00a0T€' : fmt(v) + '\u00a0€';
+// runde Achsenwerte (1, 2, 2,5, 5 × 10^n)
+const nice = v => { if (!(v > 0)) return 1; const e = Math.pow(10, Math.floor(Math.log10(v))); for (const m of [1, 2, 2.5, 5, 10]) if (m * e >= v) return m * e; return 10 * e; };
+
+// ---------- Annahmen (gespeichert im Browser) ----------
+const STORE = 'fraudsimulator-annahmen';
+function loadParams() {
+  const d = M.defaults();
+  try {
+    const s = JSON.parse(localStorage.getItem(STORE) || 'null');
+    if (s && typeof s === 'object') return { ...d, ...s, frauds: d.frauds.map(f => ({ ...f, ...((s.frauds || []).find(x => x.id === f.id) || {}) })),
+      cities: d.cities.map(c => ({ ...c, ...((s.cities || []).find(x => x.id === c.id) || {}) })) };
+  } catch (e) { /* defekte Daten: Standardwerte */ }
+  return d;
+}
+let P = loadParams();
+const saveParams = () => { try { localStorage.setItem(STORE, JSON.stringify(P)); } catch (e) {} };
+
+// ---------- Karte (Web-Mercator, Zoomstufe 6) ----------
+const Z = 6, TS = 256, WORLD = TS * Math.pow(2, Z);
+const px = lon => (lon + 180) / 360 * WORLD;
+const py = lat => { const r = lat * Math.PI / 180; return (1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * WORLD; };
+const BOX = { x0: px(3.9), x1: px(26.2), y0: py(54.5), y1: py(43.9) };
+const pos = { ro: { x: px(HOME.lon), y: py(HOME.lat) } };
+for (const c of CITIES) pos[c.id] = { x: px(c.lon), y: py(c.lat) };
+const RING = 50;
+// Lage der Anlaufstellen rund um die Stadt
+function stationPos(cityId, k, n) {
+  const a = -Math.PI / 2 + k * 2 * Math.PI / n, c = pos[cityId];
+  return { x: c.x + RING * Math.cos(a), y: c.y + RING * Math.sin(a) };
+}
+
+function drawBase() {
+  const svg = $('#map');
+  svg.setAttribute('viewBox', `${BOX.x0} ${BOX.y0} ${BOX.x1 - BOX.x0} ${BOX.y1 - BOX.y0}`);
+  let h = '<g id="tiles" opacity="0.65">';
+  for (let tx = Math.floor(BOX.x0 / TS); tx <= Math.floor(BOX.x1 / TS); tx++)
+    for (let ty = Math.floor(BOX.y0 / TS); ty <= Math.floor(BOX.y1 / TS); ty++)
+      h += `<image href="https://tile.openstreetmap.org/${Z}/${tx}/${ty}.png" x="${tx * TS}" y="${ty * TS}" width="${TS}" height="${TS}"/>`;
+  h += '</g><g id="routes"></g><g id="stations"></g><g id="buses"></g>';
+  svg.innerHTML = h;
+  drawRoutes(); drawStations();
+}
+
+const activeCities = () => CITIES.filter(c => (P.cities.find(x => x.id === c.id) || {}).on !== false);
+function drawRoutes() {
+  const stops = ['ro', ...activeCities().map(c => c.id), 'ro'];
+  let h = '';
+  for (let i = 0; i < stops.length - 1; i++) {
+    const a = pos[stops[i]], b = pos[stops[i + 1]];
+    h += `<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="#1f2937" stroke-width="3" stroke-dasharray="10 6" opacity=".55"/>`;
+    const mx = (a.x + b.x) / 2, my = (a.y + b.y) / 2;
+    h += `<text x="${mx}" y="${my - 6}" font-size="13" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3">${fmt(M.km(stops[i], stops[i + 1]))} km</text>`;
+  }
+  $('#routes').innerHTML = h;
+}
+
+function drawStations() {
+  let h = '';
+  const r = pos.ro;
+  h += `<circle cx="${r.x}" cy="${r.y}" r="20" fill="#fff" stroke="#1f2937" stroke-width="2"/>
+    <text x="${r.x}" y="${r.y + 7}" font-size="20" text-anchor="middle">🏠</text>
+    <text x="${r.x}" y="${r.y + 38}" font-size="15" font-weight="700" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="4">Rumänien</text>
+    <text id="lbl_home" x="${r.x}" y="${r.y + 56}" font-size="13" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"></text>
+    <text id="lbl_kasse" x="${r.x}" y="${r.y + 74}" font-size="14" font-weight="700" fill="${'#b91c1c'}" text-anchor="middle" paint-order="stroke" stroke="#fff" stroke-width="3"></text>`;
+  for (const c of activeCities()) {
+    const p = pos[c.id], n = FRAUDS.length + 1;
+    h += `<circle cx="${p.x}" cy="${p.y}" r="${RING + 20}" fill="rgba(255,255,255,.85)" stroke="#94a3b8"/>
+      <text x="${p.x}" y="${p.y + 3}" font-size="14" font-weight="700" text-anchor="middle">${esc(c.name)}</text>
+      <text id="cnt_${c.id}_ab" x="${p.x}" y="${p.y + RING + 36}" font-size="12" text-anchor="middle" fill="#1f2937" paint-order="stroke" stroke="#fff" stroke-width="3"></text>`;
+    FRAUDS.forEach((f, k) => {
+      const s = stationPos(c.id, k, n);
+      h += `<g><title>${esc(f.stelle)} – ${esc(f.name)}</title><text x="${s.x}" y="${s.y + 7}" font-size="20" text-anchor="middle">${f.icon}</text>
+        <text id="cnt_${c.id}_${f.id}" x="${s.x + 12}" y="${s.y - 8}" font-size="12" paint-order="stroke" stroke="#fff" stroke-width="3" font-weight="700" fill="#1d4ed8"></text></g>`;
+    });
+    const e = stationPos(c.id, FRAUDS.length, n);
+    h += `<g><title>Ermittlung ${esc(c.name)}</title><text x="${e.x}" y="${e.y + 7}" font-size="20" text-anchor="middle">🚓</text>
+      <text id="cnt_${c.id}_er" x="${e.x + 12}" y="${e.y - 8}" font-size="12" paint-order="stroke" stroke="#fff" stroke-width="3" font-weight="700" fill="#b91c1c"></text></g>`;
+  }
+  $('#stations').innerHTML = h;
+}
+
+// ---------- Abspielen ----------
+let run = null, playing = false, last = 0, raf = 0;
+const speedMin = () => { const v = +$('#speed').value / 100; return 5 * Math.pow(D * 2 / 5, v); };   // Simulationsminuten je Sekunde × 0,0x
+function clockText(t) {
+  const wk = Math.floor(t / W) + 1, day = Math.floor(t / D) % 7, h = Math.floor(t % D / 60), m = Math.floor(t % 60);
+  return `Woche ${wk} · ${WEEKDAYS[day].slice(0, 2)} ${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+function ensureRun() { if (!run) run = M.createRun(P, P.seed); return run; }
+function frame(ts) {
+  if (!playing) return;
+  const dt = Math.min(0.1, (ts - (last || ts)) / 1000); last = ts;
+  const r = ensureRun();
+  const done = r.sim.runUntil(r.sim.t + speedMin() * dt * 60);
+  render();
+  if (done) { stop(); $('#clock').textContent = 'fertig · ' + clockText(r.sim.duration - 1); return; }
+  raf = requestAnimationFrame(frame);
+}
+function play() { if (run && run.sim.done) reset(); playing = true; last = 0; $('#btnPlay').textContent = '⏸ Pause'; raf = requestAnimationFrame(frame); }
+function stop() { playing = false; cancelAnimationFrame(raf); $('#btnPlay').textContent = '▶ Abspielen'; }
+function reset() { stop(); run = null; render(); $('#clock').textContent = 'bereit'; }
+
+function render() {
+  const r = run, st = r ? r.stats : null, sim = r ? r.sim : null;
+  if (sim) $('#clock').textContent = clockText(sim.t);
+  for (const c of activeCities()) {
+    for (const f of FRAUDS) {
+      const n = sim && sim.nodes[c.id + '_' + f.id], el = document.getElementById(`cnt_${c.id}_${f.id}`);
+      if (el) el.textContent = n && (n.working + n.blocked.length) ? n.working + n.blocked.length : '';
+    }
+    const el = document.getElementById(`cnt_${c.id}_er`);
+    if (el) el.textContent = st && st.byCity[c.id].detected ? st.byCity[c.id].detected : '';
+    const ab = sim && sim.nodes[c.id + '_ab'], an = sim && sim.nodes[c.id + '_an'], e2 = document.getElementById(`cnt_${c.id}_ab`);
+    const wait = (ab ? ab.items.length : 0) + (an ? an.items.length : 0);
+    if (e2) e2.textContent = wait ? `${wait} warten auf Bus` : '';
+  }
+  $('#lbl_home').textContent = st && st.home ? `${fmt(st.home)} zurück` : '';
+  $('#lbl_kasse').textContent = st && st.money ? `💶 ${euro(st.money)}` : '';
+  // Busse auf den Strecken
+  let h = '';
+  if (sim) for (const n of Object.values(sim.nodes)) {
+    if (n.type !== 'transport' || !n.moving.length) continue;
+    const a = pos[n.link.from === 'ro' ? 'ro' : n.link.from.split('_')[0]], b = pos[n.link.to === 'heim' ? 'ro' : n.link.to.split('_')[0]];
+    const groups = {};
+    for (const it of n.moving) { const k = Math.round(it.trStart / 60); (groups[k] = groups[k] || []).push(it); }
+    for (const g of Object.values(groups)) {
+      const it = g[0], f = Math.min(1, Math.max(0, (sim.t - it.trStart) / (it.trD || 1)));
+      const x = a.x + (b.x - a.x) * f, y = a.y + (b.y - a.y) * f;
+      h += `<g><circle cx="${x}" cy="${y}" r="16" fill="#facc15" stroke="#1f2937"/><text x="${x}" y="${y + 6}" font-size="17" text-anchor="middle">🚌</text>
+        <text x="${x + 16}" y="${y - 12}" font-size="12" font-weight="700" paint-order="stroke" stroke="#fff" stroke-width="3">${g.length}</text></g>`;
+    }
+  }
+  $('#buses').innerHTML = h;
+  kpis(st ? { money: st.money, persons: st.persons, detected: st.detected, home: st.home } : null);
+}
+
+function kpis(v, sub = 'bisher') {
+  const k = (val, label) => `<div class="kpi"><b>${val}</b><span>${label}</span></div>`;
+  $('#kpis').innerHTML = v ? k(euro(v.money), `Schaden ${sub}`) + k(fmt(v.persons), 'Personen eingereist') + k(fmt(v.detected), 'aufgefallen') + k(fmt(v.home), 'zurück in Rumänien')
+    : k('–', 'Schaden') + k('–', 'Personen eingereist') + k('–', 'aufgefallen') + k('–', 'zurück in Rumänien');
+}
+
+// ---------- Seitenleiste ----------
+let tab = 'result', result = null;
+function side() {
+  document.querySelectorAll('.tabs button').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
+  $('#side').innerHTML = tab === 'params' ? paramsPanel() : tab === 'about' ? aboutPanel() : resultPanel();
+  if (tab === 'params') bindParams();
+  if (tab === 'result') { const b = $('#btnCalc'); if (b) b.onclick = calc; }
+}
+
+function calc() {
+  reset();
+  result = M.evaluate(P);
+  kpis({ money: result.money.mean, persons: result.persons.mean, detected: result.detected.mean, home: result.home.mean }, `Ø aus ${result.runs} Läufen`);
+  tab = 'result'; side();
+}
+
+function resultPanel() {
+  if (!result) return `<h2>Ergebnis</h2><p class="muted">Mit <b>▶ Abspielen</b> siehst du den Verlauf auf der Karte. <b>⏩ Ergebnis</b> rechnet ${P.runs} Läufe ohne Animation und zeigt, wie viel Geld das Netzwerk in ${P.weeks} Wochen macht und wo es auffliegt.</p>
+    <button id="btnCalc" class="primary">⏩ Ergebnis rechnen</button>`;
+  const r = result, cities = activeCities();
+  const range = a => `<br><span class="small muted">${short(a.min)} – ${short(a.max)}</span>`;
+  let h = `<h2>Ergebnis nach ${P.weeks} Wochen</h2>
+    <p class="small muted">Mittelwert aus ${r.runs} Läufen mit unterschiedlichen Zufallszahlen, darunter kleinster und größter Wert.</p>
+    <h3>Schaden je Betrugsart und Stadt</h3><table><tr><th>Betrugsart</th>${cities.map(c => `<th class="n">${esc(c.name)}</th>`).join('')}<th class="n">Summe</th></tr>`;
+  for (const f of FRAUDS) {
+    const bf = r.byFraud[f.id];
+    h += `<tr><td>${f.icon} ${esc(f.name)}<br><span class="small muted">${fmt(bf.cases.mean)} Fälle, ${fmt(bf.detected.mean)} aufgefallen</span></td>`;
+    for (const c of cities) h += `<td class="n">${euro(r.byCityFraud[c.id][f.id].money.mean)}</td>`;
+    h += `<td class="n"><b>${euro(bf.money.mean)}</b>${range(bf.money)}</td></tr>`;
+  }
+  h += `<tr><th>Summe</th>${cities.map(c => `<th class="n">${euro(r.byCity[c.id].money.mean)}</th>`).join('')}<th class="n">${euro(r.money.mean)}${range(r.money)}</th></tr></table>`;
+  h += `<h3>Städte</h3><table><tr><th>Stadt</th><th class="n">angekommen</th><th class="n">Fälle</th><th class="n">aufgefallen</th><th class="n">Quote</th></tr>`;
+  for (const c of cities) {
+    const b = r.byCity[c.id], q = b.cases.mean + b.detected.mean ? b.detected.mean / (b.cases.mean + b.detected.mean) * 100 : 0;
+    h += `<tr><td>${esc(c.name)}</td><td class="n">${fmt(b.arrived.mean)}</td><td class="n">${fmt(b.cases.mean)}</td><td class="n">${fmt(b.detected.mean)}</td><td class="n">${fmt(q, 1)} %</td></tr>`;
+  }
+  h += '</table><h3>Verlauf</h3>' + chart(r.series);
+  h += `<p class="small muted">Wer auffällt, fährt nicht weiter und richtet in den nächsten Städten keinen Schaden mehr an. Personen, die am Ende noch unterwegs sind, zählen bei „eingereist“, aber nicht bei „zurück“.</p>
+    <button id="btnCalc">↻ Neu rechnen</button>`;
+  return h;
+}
+function chart(series) {
+  if (!series || series.length < 2) return '';
+  const w = 520, h = 200, pl = 56, pr = 40, pt = 10, pb = 26;
+  const maxM = nice(Math.max(...series.map(s => s.money))), maxD = nice(Math.max(...series.map(s => s.detected))), maxT = series[series.length - 1].day || 1;
+  const X = d => pl + d / maxT * (w - pl - pr), Ym = v => pt + (1 - v / maxM) * (h - pt - pb), Yd = v => pt + (1 - v / maxD) * (h - pt - pb);
+  const line = (f, col) => `<polyline fill="none" stroke="${col}" stroke-width="2.5" points="${series.map(s => `${X(s.day).toFixed(1)},${f(s).toFixed(1)}`).join(' ')}"/>`;
+  let g = '';
+  for (let k = 0; k <= 4; k++) {
+    const y = pt + k / 4 * (h - pt - pb);
+    g += `<line x1="${pl}" x2="${w - pr}" y1="${y}" y2="${y}" stroke="#e5e7eb"/><text x="${pl - 4}" y="${y + 4}" font-size="10" text-anchor="end" fill="#b91c1c">${euro(maxM * (1 - k / 4))}</text>
+      <text x="${w - pr + 4}" y="${y + 4}" font-size="10" fill="#1d4ed8">${fmt(maxD * (1 - k / 4))}</text>`;
+  }
+  for (let wk = 0; wk * 7 <= maxT; wk += Math.max(1, Math.ceil(maxT / 7 / 8))) g += `<text x="${X(wk * 7)}" y="${h - 8}" font-size="10" text-anchor="middle" fill="#6b7280">W${wk + 1}</text>`;
+  return `<svg class="chart" viewBox="0 0 ${w} ${h}">${g}${line(s => Ym(s.money), '#b91c1c')}${line(s => Yd(s.detected), '#1d4ed8')}</svg>
+    <p class="small"><span style="color:#b91c1c">━ Schaden kumuliert</span> &nbsp; <span style="color:#1d4ed8">━ aufgefallene Personen</span></p>`;
+}
+
+function paramsPanel() {
+  const num = (k, min, max, step = 1) => `<input type="number" data-k="${k}" value="${P[k]}" min="${min}" max="${max}" step="${step}">`;
+  const day = k => `<select data-k="${k}">${WEEKDAYS.map((d, i) => `<option value="${i}"${+P[k] === i ? ' selected' : ''}>${d}</option>`).join('')}</select>`;
+  let h = `<h2>Annahmen</h2><p class="note">Alle Zahlen sind Annahmen zum Ausprobieren, keine amtlichen Werte. Änderungen gelten sofort für den nächsten Lauf.</p>
+    <h3>Bus und Zeitraum</h3>
+    <div class="row"><label>Zeitraum ${num('weeks', 1, 104)} Wochen</label><label>Läufe ${num('runs', 1, 50)}</label></div>
+    <div class="row"><label>${num('busSize', 1, 90)} Personen je Bus</label><label>alle ${num('busEvery', 1, 8)} Woche(n)</label></div>
+    <div class="row"><label>Abfahrt Rumänien ${day('busDay')} ${num('busHour', 0, 23)} Uhr</label></div>
+    <div class="row"><label>Weiterfahrt aus jeder Stadt ${day('departDay')} ${num('departHour', 0, 23)} Uhr</label></div>
+    <div class="row"><label>Bus fährt Ø ${num('kmh', 30, 100)} km/h</label><label>${num('investigators', 1, 20)} Ermittler je Stadt</label></div>
+    <h3>Städte</h3><div class="row">${CITIES.map(c => `<label><input type="checkbox" data-city="${c.id}"${(P.cities.find(x => x.id === c.id) || {}).on !== false ? ' checked' : ''}> ${esc(c.name)}</label>`).join('')}</div>
+    <h3>Betrugsarten</h3><table><tr><th>Art</th><th class="n">Anteil %</th><th class="n">€ je Fall</th><th class="n">fällt auf %</th></tr>`;
+  for (const f of FRAUDS) {
+    const v = P.frauds.find(x => x.id === f.id);
+    h += `<tr><td title="${esc(f.desc)}">${f.icon} ${esc(f.name)}<br><span class="small muted">${esc(f.stelle)}${f.after ? ', nach Schwarzarbeit' : ''}</span></td>
+      <td class="n"><input type="number" data-f="${f.id}" data-fk="share" value="${v.share}" min="0" max="100"></td>
+      <td class="n"><input type="number" data-f="${f.id}" data-fk="euro" value="${v.euro}" min="0" step="50"></td>
+      <td class="n"><input type="number" data-f="${f.id}" data-fk="detect" value="${v.detect}" min="0" max="100"></td></tr>`;
+  }
+  h += `</table><p class="small muted">Anteil: wie viele der Ankommenden in einer Stadt diese Anlaufstelle wählen (wird auf 100 % umgerechnet). Bei der Arbeitslosmeldung: Anteil der Personen von der Baustelle, die sich danach arbeitslos melden.</p>
+    <div class="row"><button id="btnDefaults">Standardwerte</button></div>`;
+  return h;
+}
+function bindParams() {
+  const changed = () => { saveParams(); result = null; reset(); drawBase(); };
+  document.querySelectorAll('#side [data-k]').forEach(el => el.onchange = () => {
+    const v = +el.value; if (!isFinite(v)) return;
+    P[el.dataset.k] = Math.max(+el.min || 0, el.max ? Math.min(+el.max, v) : v); changed();
+  });
+  document.querySelectorAll('#side [data-f]').forEach(el => el.onchange = () => {
+    const f = P.frauds.find(x => x.id === el.dataset.f), v = +el.value; if (!isFinite(v)) return;
+    f[el.dataset.fk] = Math.max(0, el.max ? Math.min(+el.max, v) : v); changed();
+  });
+  document.querySelectorAll('#side [data-city]').forEach(el => el.onchange = () => {
+    const c = P.cities.find(x => x.id === el.dataset.city); c.on = el.checked;
+    if (!P.cities.some(x => x.on !== false)) { c.on = true; el.checked = true; }
+    changed();
+  });
+  $('#btnDefaults').onclick = () => { P = M.defaults(); changed(); side(); };
+}
+
+function aboutPanel() {
+  return `<h2>Über den FraudSimulator</h2>
+    <p>Eine organisierte Gruppe holt Männer mit einem Bus in Rumänien ab und fährt nach München, Berlin und Düsseldorf und wieder zurück. In jeder Stadt gehen die Personen zu Anlaufstellen. Am Ende steht jeweils Geld.</p>
+    <ul class="small">${FRAUDS.map(f => `<li>${f.icon} <b>${esc(f.name)}</b> (${esc(f.stelle)}): ${esc(f.desc)}</li>`).join('')}</ul>
+    <p class="small">Die Personen sind die Fälle, die Städte die Knoten. Ein Teil fällt bei jeder Anlaufstelle auf und landet in der Ermittlung (🚓). Wer auffällt, fährt nicht weiter. Der Bus fährt die Städte zu festen Zeiten an, wer seine Anlaufstelle bis dahin nicht abgeschlossen hat, wartet auf den nächsten Bus.</p>
+    <p class="small muted">Das Modell bleibt auf der Ebene der Abläufe und Größenordnungen und beschreibt keine Vorgehensweisen. Rechenkern aus Flowtomation übernommen (ereignisdiskrete Simulation). Version ${APP_VERSION}.</p>`;
+}
+
+// ---------- Start ----------
+$('#btnPlay').onclick = () => playing ? stop() : play();
+$('#btnReset').onclick = reset;
+$('#btnFast').onclick = calc;
+document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => { tab = b.dataset.tab; side(); });
+drawBase(); render(); side();
+if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).catch(() => {});
+</script>
+</body>
+</html>
