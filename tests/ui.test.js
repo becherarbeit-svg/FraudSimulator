@@ -46,6 +46,25 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
       await page.click('#btnDefaults');
       await page.close();
     }
+    // Anpassung an die Bildschirmgröße: nichts ragt seitlich heraus, die Karte ist sichtbar, ab 900 px füllt die App den Bildschirm
+    for (const [n, w, h] of [['Handy', 360, 740], ['Handy quer', 844, 390], ['Tablet', 820, 1180], ['Laptop', 1366, 768], ['großer Monitor', 2560, 1440]]) {
+      const page = await browser.newPage({ viewport: { width: w, height: h } });
+      await page.route('https://tile.openstreetmap.org/**', r => r.fulfill({ status: 200, contentType: 'image/png', body: fs.readFileSync(path.join(root, 'icon.png')) }));
+      page.on('pageerror', e => errors.push(e.message));
+      await page.goto(url);
+      await page.click('#btnFast'); await page.waitForSelector('#side table');
+      const m = await page.evaluate(() => ({
+        sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
+        map: document.querySelector('#mapBox').getBoundingClientRect(),
+        tables: [...document.querySelectorAll('#side table')].map(t => t.scrollWidth + '/' + t.parentElement.clientWidth),
+      }));
+      check(m.sw <= w, `${n}: keine seitliche Verschiebung (${m.sw} px)`);
+      check(m.map.height >= 200 && m.map.width >= Math.min(w - 40, 300), `${n}: Karte sichtbar (${Math.round(m.map.width)}×${Math.round(m.map.height)})`);
+      check(m.tables.every(x => { const [a, b] = x.split('/').map(Number); return a <= b + 1; }), `${n}: Tabellen passen in die Seitenleiste (${m.tables.join(', ')})`);
+      if (w >= 900) check(m.sh <= h, `${n}: füllt den Bildschirm ohne Scrollen der Seite`);
+      if (shots) await page.screenshot({ path: `screenshots/groesse-${n.replace(/ /g, '-')}.png` });
+      await page.close();
+    }
     check(errors.length === 0, 'keine Fehler in der Konsole' + (errors.length ? ': ' + errors.join(' | ') : ''));
   } finally { await browser.close(); server.close(); }
 })();

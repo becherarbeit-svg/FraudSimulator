@@ -30,6 +30,10 @@ Alle Zahlen sind Annahmen zum Ausprobieren, keine amtlichen Werte. Sie lassen si
 - **⏩ Ergebnis:** rechnet 10 Läufe ohne Animation und zeigt Mittelwert sowie kleinsten und größten Wert.
 - **Annahmen:** Zeitraum, Busgröße und -takt, Abfahrtszeiten, Ermittler, Städte an/aus und je Betrugsart Anteil, Euro je Fall und Aufdeckungsquote.
 
+## Bildschirmgrößen
+
+Die App passt sich an: Auf dem Handy stehen Karte, Kennzahlen und Auswertung untereinander, ab 900 px Breite (oder quer gehaltenem Handy) stehen Karte und Seitenleiste nebeneinander und füllen den Bildschirm. Der Kartenausschnitt wird an die verfügbare Fläche angepasst, auf kleinen Bildschirmen werden die Symbole größer, auf großen Monitoren werden schärfere Kartenkacheln geladen. In schmalen Seitenleisten werden Spalten zusammengefasst.
+
 ## Technik
 
 - `engine.js`: ereignisdiskrete Simulations-Engine aus Flowtomation, ergänzt um feste Abfahrten (`depart`) an Warteschlangen und eine feste erste Ankunft (`first`) an Eingängen.
