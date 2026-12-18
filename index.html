@@ -28,7 +28,7 @@
   header .sub { display: none; }
   @media (min-width: 900px), (orientation: landscape) and (min-width: 640px) {
     body { height: 100vh; height: 100dvh; display: flex; flex-direction: column; overflow: hidden; }
-    main { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(320px, 36vw, 600px); gap: 12px; padding: 12px; }
+    main { flex: 1; min-height: 0; grid-template-columns: minmax(0, 1fr) clamp(320px, 36vw, 680px); gap: 12px; padding: 12px; }
     #mapWrap { display: flex; flex-direction: column; }
     #mapBox { aspect-ratio: auto; max-height: none; min-height: 0; }
     #side-card { overflow-y: auto; }
@@ -42,7 +42,8 @@
   }
   td.n .small { white-space: normal; }
   @media (pointer: coarse) { input, select { font-size: 16px !important; } }   /* verhindert das Hineinzoomen auf dem iPhone */
-  @container (max-width: 440px) { #side .city { display: none; } }
+  @container (max-width: 600px) { #side .city { display: none; } }
+  @container (max-width: 340px) { #side .narrow-hide { display: none; } }
   @media (min-width: 1800px) { body { font-size: 16px; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
   #mapWrap { position: relative; padding: 0; overflow: hidden; }
@@ -312,10 +313,10 @@ function resultPanel() {
     h += `<td class="n"><b>${euro(bf.money.mean)}</b>${range(bf.money)}</td></tr>`;
   }
   h += `<tr><th>Summe</th>${cities.map(c => `<th class="n city">${short(r.byCity[c.id].money.mean)}</th>`).join('')}<th class="n">${euro(r.money.mean)}${range(r.money)}</th></tr></table>`;
-  h += `<h3>Städte</h3><table><tr><th>Stadt</th><th class="n">Schaden</th><th class="n">angek.</th><th class="n city">Fälle</th><th class="n">aufgef.</th><th class="n">Quote</th></tr>`;
+  h += `<h3>Städte</h3><table><tr><th>Stadt</th><th class="n">Schaden</th><th class="n">angek.</th><th class="n city">Fälle</th><th class="n">aufgef.</th><th class="n narrow-hide">Quote</th></tr>`;
   for (const c of cities) {
     const b = r.byCity[c.id], q = b.cases.mean + b.detected.mean ? b.detected.mean / (b.cases.mean + b.detected.mean) * 100 : 0;
-    h += `<tr><td>${esc(c.name)}</td><td class="n">${short(b.money.mean)}</td><td class="n">${fmt(b.arrived.mean)}</td><td class="n city">${fmt(b.cases.mean)}</td><td class="n">${fmt(b.detected.mean)}</td><td class="n">${fmt(q, 1)} %</td></tr>`;
+    h += `<tr><td>${esc(c.name)}</td><td class="n">${short(b.money.mean)}</td><td class="n">${fmt(b.arrived.mean)}</td><td class="n city">${fmt(b.cases.mean)}</td><td class="n">${fmt(b.detected.mean)}</td><td class="n narrow-hide">${fmt(q, 1)} %</td></tr>`;
   }
   h += '</table><h3>Verlauf</h3>' + chart(r.series);
   h += `<p class="small muted">Wer auffällt, fährt nicht weiter und richtet in den nächsten Städten keinen Schaden mehr an. Personen, die am Ende noch unterwegs sind, zählen bei „eingereist“, aber nicht bei „zurück“.</p>
