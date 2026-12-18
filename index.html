@@ -41,9 +41,10 @@
     #side th, #side td { padding: 4px 3px; }
   }
   td.n .small { white-space: normal; }
+  #side td:first-child { hyphens: auto; overflow-wrap: anywhere; }
   @media (pointer: coarse) { input, select { font-size: 16px !important; } }   /* verhindert das Hineinzoomen auf dem iPhone */
   @container (max-width: 600px) { #side .city { display: none; } }
-  @container (max-width: 340px) { #side .narrow-hide { display: none; } }
+  @container (max-width: 340px) { #side .narrow-hide { display: none; } #side table { font-size: 11.5px; } }
   @media (min-width: 1800px) { body { font-size: 16px; } }
   .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px; min-width: 0; }
   #mapWrap { position: relative; padding: 0; overflow: hidden; }

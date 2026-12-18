@@ -56,11 +56,11 @@ const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.json': 'applic
       const m = await page.evaluate(() => ({
         sw: document.documentElement.scrollWidth, sh: document.documentElement.scrollHeight,
         map: document.querySelector('#mapBox').getBoundingClientRect(),
-        tables: [...document.querySelectorAll('#side table')].every(t => t.scrollWidth <= t.parentElement.clientWidth + 1),
+        tables: [...document.querySelectorAll('#side table')].map(t => t.scrollWidth + '/' + t.parentElement.clientWidth),
       }));
       check(m.sw <= w, `${n}: keine seitliche Verschiebung (${m.sw} px)`);
       check(m.map.height >= 200 && m.map.width >= Math.min(w - 40, 300), `${n}: Karte sichtbar (${Math.round(m.map.width)}×${Math.round(m.map.height)})`);
-      check(m.tables, `${n}: Tabellen passen in die Seitenleiste`);
+      check(m.tables.every(x => { const [a, b] = x.split('/').map(Number); return a <= b + 1; }), `${n}: Tabellen passen in die Seitenleiste (${m.tables.join(', ')})`);
       if (w >= 900) check(m.sh <= h, `${n}: füllt den Bildschirm ohne Scrollen der Seite`);
       if (shots) await page.screenshot({ path: `screenshots/groesse-${n.replace(/ /g, '-')}.png` });
       await page.close();
